@@ -9,6 +9,9 @@
 <meta name="apple-mobile-web-app-title" content="Leitor QR">
 <meta name="theme-color" content="#0B0F14">
 <title>Leitor QR</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <style>
 :root{--bg:#0B0F14;--ink:#F2F5F8;--mut:#9AA6B2;--ok:#21D07A;--warn:#FFB020;--err:#FF5A5F;--card:rgba(16,22,30,.88)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -47,6 +50,17 @@ canvas{display:none}
 .start p{margin:0;color:var(--mut);max-width:30ch}
 .go{border:0;border-radius:999px;background:var(--ok);color:#06200F;font-weight:800;font-size:1.1rem;padding:16px 34px;cursor:pointer}
 .err{color:var(--err);font-size:.9rem;max-width:34ch}
+/* instalar app */
+.inst{display:flex;align-items:center;gap:8px;border:0;border-radius:999px;background:var(--card);color:var(--ink);font:inherit;font-size:.85rem;font-weight:700;padding:10px 14px;cursor:pointer}
+.inst svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.start .inst{background:transparent;border:1.5px solid rgba(255,255,255,.35);font-size:1rem;padding:13px 24px}
+.sheet{position:fixed;inset:0;z-index:20;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.6);padding:16px}
+.sheet .box{width:100%;max-width:420px;background:#141B24;border-radius:22px;padding:22px 20px calc(env(safe-area-inset-bottom,0px) + 20px);display:flex;flex-direction:column;gap:14px}
+.sheet h2{margin:0;font-size:1.2rem}
+.sheet ol{margin:0;padding-left:1.3em;display:flex;flex-direction:column;gap:10px;color:var(--ink)}
+.sheet .ico{display:inline-block;vertical-align:-4px;width:20px;height:20px;fill:none;stroke:var(--ok);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.sheet p{margin:0;color:var(--mut);font-size:.88rem}
+.sheet .go{align-self:stretch}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){.scan,.frame.hit::after{animation:none}}
 </style>
@@ -59,6 +73,7 @@ canvas{display:none}
 <div class="top">
   <div class="pill" id="st"><i class="dot"></i><span id="stTxt">Parado</span></div>
   <span class="spacer"></span>
+  <button class="inst" id="instTop" hidden aria-label="Instalar o app"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Instalar app</button>
   <button class="ib" id="flip" aria-label="Trocar câmera"><svg viewBox="0 0 24 24"><path d="M4 7h3l2-2h6l2 2h3v11H4z"/><path d="M9 13a3 3 0 0 0 5.2 2M15 12a3 3 0 0 0-5.2-2"/></svg></button>
 </div>
 
@@ -74,7 +89,17 @@ canvas{display:none}
   <h1>Leitor QR</h1>
   <p>Toque para ligar a câmera. Ela fica lendo sem parar e abre o link assim que um QR Code aparecer.</p>
   <button class="go" id="go">Iniciar leitura</button>
+  <button class="inst" id="instStart" hidden><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Baixar o app</button>
   <p class="err" id="err" hidden></p>
+</div>
+
+<div class="sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sheetT">
+  <div class="box">
+    <h2 id="sheetT">Instalar o Leitor QR</h2>
+    <ol id="sheetSteps"></ol>
+    <p>O app fica com ícone próprio na tela de início, abre em tela cheia e funciona mesmo sem internet.</p>
+    <button class="go" id="sheetOk">Entendi</button>
+  </div>
 </div>
 
 <script>/* jsQR 1.4.0 (Apache-2.0, github.com/cozmo/jsQR) embutido para funcionar sem internet */
@@ -10269,6 +10294,34 @@ $("flip").onclick=()=>{facing=facing==="environment"?"user":"environment";if(run
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&running){keepAwake();if(!stream||stream.getVideoTracks()[0].readyState!=="live")startCam();if(ac&&ac.state==="suspended")ac.resume()}});
 addEventListener("pageshow",e=>{if(e.persisted&&running)startCam()});
 if(!navigator.mediaDevices){$("err").hidden=false;$("err").textContent="Este navegador não dá acesso à câmera. Abra o endereço no Safari, em https."}
+
+/* ===== Instalar como aplicativo (PWA) ===== */
+if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
+const instalado=()=>matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
+const ehIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+let pedido=null; /* convite de instalação do Chrome/Edge/Samsung */
+function mostrarBotoes(sim){["instTop","instStart"].forEach(id=>$(id).hidden=!sim)}
+mostrarBotoes(!instalado());
+addEventListener("beforeinstallprompt",e=>{e.preventDefault();pedido=e;mostrarBotoes(true)});
+addEventListener("appinstalled",()=>{pedido=null;mostrarBotoes(false);$("sheet").hidden=true});
+
+const icoShare='<svg class="ico" viewBox="0 0 24 24"><path d="M12 3v12M8 7l4-4 4 4M6 11H5v10h14V11h-1"/></svg>';
+const icoMais='<svg class="ico" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg>';
+const icoMenu='<svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg>';
+function instrucoes(){
+  const passos=ehIOS
+    ?["Toque em "+icoShare+" <b>Compartilhar</b> (na barra do Safari).","Role a lista e toque em "+icoMais+" <b>Adicionar à Tela de Início</b>.","Toque em <b>Adicionar</b>. O ícone do Leitor QR aparece na tela."]
+    :["Toque no menu "+icoMenu+" do navegador.","Escolha <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.","Confirme. O ícone do Leitor QR aparece na tela."];
+  $("sheetSteps").innerHTML=passos.map(p=>"<li>"+p+"</li>").join("");
+  $("sheet").hidden=false;
+}
+async function instalar(){
+  if(pedido){pedido.prompt();const r=await pedido.userChoice.catch(()=>null);pedido=null;if(r&&r.outcome==="accepted")mostrarBotoes(false);return}
+  instrucoes();
+}
+$("instTop").onclick=instalar;$("instStart").onclick=instalar;
+$("sheetOk").onclick=()=>{$("sheet").hidden=true};
+$("sheet").onclick=e=>{if(e.target===$("sheet"))$("sheet").hidden=true};
 }
 </script>
 </body>
