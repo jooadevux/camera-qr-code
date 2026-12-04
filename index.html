@@ -10202,11 +10202,13 @@ function beep(){
   if(!$("snd").checked||!ac)return;
   if(ac.state==="suspended")ac.resume();
   const comp=ac.createDynamicsCompressor();comp.threshold.value=-30;comp.ratio.value=12;comp.connect(ac.destination);
-  [0,0.18].forEach((t,i)=>{const o=ac.createOscillator(),g=ac.createGain(),s=ac.currentTime+t;
+  /* bipes mais longos: cada um dura ~0,35 s (antes ~0,16 s); som total ~0,8 s */
+  const dur=0.35,gap=0.45;
+  [0,gap].forEach((t,i)=>{const o=ac.createOscillator(),g=ac.createGain(),s=ac.currentTime+t;
     o.type="square";o.frequency.value=i?2300:1800;
-    g.gain.setValueAtTime(0.0001,s);g.gain.exponentialRampToValueAtTime(1,s+0.01);g.gain.setValueAtTime(1,s+0.13);g.gain.exponentialRampToValueAtTime(0.0001,s+0.16);
-    o.connect(g).connect(comp);o.start(s);o.stop(s+0.17)});
-  if(navigator.vibrate)navigator.vibrate(150);
+    g.gain.setValueAtTime(0.0001,s);g.gain.exponentialRampToValueAtTime(1,s+0.01);g.gain.setValueAtTime(1,s+dur-0.04);g.gain.exponentialRampToValueAtTime(0.0001,s+dur);
+    o.connect(g).connect(comp);o.start(s);o.stop(s+dur+0.01)});
+  if(navigator.vibrate)navigator.vibrate([350,100,350]);
 }
 
 /* tela sempre ligada */
@@ -10234,8 +10236,15 @@ function handle(text){
   const f=$("frame");f.classList.remove("hit");void f.offsetWidth;f.classList.add("hit");
   const isUrl=/^https?:\/\//i.test(text.trim());
   $("last").hidden=false;$("lastTxt").textContent="";
-  const el=document.createElement(isUrl?"a":"span");el.textContent=text;if(isUrl){el.href=text.trim()}$("lastTxt").appendChild(el);
-  if(isUrl&&$("auto").checked){status("Abrindo link…",true);setTimeout(()=>{location.href=text.trim()},250)} /* abre na hora, depois do bipe */
+  const el=document.createElement(isUrl?"a":"span");el.textContent=text;if(isUrl){el.href=text.trim();el.target="_blank";el.rel="noopener"}$("lastTxt").appendChild(el);
+  if(isUrl&&$("auto").checked){status("Abrindo link…",true);setTimeout(()=>openUrl(text.trim()),250)} /* abre na hora, depois do bipe */
+}
+/* abre em aba nova; se o navegador bloquear o pop-up, abre na mesma aba para não perder o link */
+function openUrl(url){
+  let w=null;
+  try{w=window.open(url,"_blank")}catch(_){}
+  if(w){try{w.opener=null}catch(_){}status("Lendo…",true)}
+  else location.href=url;
 }
 
 let busy=false;
